@@ -4,19 +4,18 @@ import { supabase, isSupabaseConfigured } from "./supabaseClient";
  * User accounts and module access.
  *
  * The admin account is built into the app (username + password below) and
- * always has full access. Everyone else gets an account created in
- * Settings → Access & Security, with a per-user list of modules.
- *
- * Accounts live in Supabase (app_users) with a local cache so the last known
- * user list still works when the database can't be reached. This is a soft
- * gate: the browser checks credentials, so keep the Supabase key private if
- * the data itself must stay secret.
+ * always has full access. Everyone else gets an account in Settings → Access
+ * & Security, with a per-user module list. Accounts live in Supabase
+ * (app_users) with a local cache so the last known list still works when the
+ * database can't be reached. This is a soft gate: credentials are checked in
+ * the browser, so keep the Supabase key private if the data must stay secret.
  */
 
 export type ModuleId =
   | "pending-grn"
   | "historic-report"
   | "po-tracking"
+  | "inventory-reorder"
   | "vendors"
   | "shipments"
   | "inventory";
@@ -25,6 +24,7 @@ export const MODULES: { id: ModuleId; label: string; soon?: boolean }[] = [
   { id: "pending-grn", label: "Pending GRN Report" },
   { id: "historic-report", label: "Historic Report" },
   { id: "po-tracking", label: "PO Tracking" },
+  { id: "inventory-reorder", label: "Inventory Re-Order 27-28" },
   { id: "vendors", label: "Vendors", soon: true },
   { id: "shipments", label: "Shipments", soon: true },
   { id: "inventory", label: "Inventory", soon: true },

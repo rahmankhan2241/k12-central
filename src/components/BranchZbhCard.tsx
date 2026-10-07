@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
 import { useBranchZbhMapping } from "../useBranchZbhMapping";
+import { downloadBranchZbhMappingExcel } from "../grnSnapshot";
 import { FILE_ACCEPT, getExtension } from "../fileUtils";
 import type { BranchZbhMapping } from "../types";
 import {
   AlertIcon,
   CheckCircleIcon,
   CloseIcon,
+  DownloadIcon,
   GearIcon,
   PlusIcon,
   SearchIcon,
@@ -13,20 +15,22 @@ import {
   UploadIcon,
 } from "../icons";
 
-const HEADERS = ["Zone", "Branch (SAP)", "Branch (Eduvate)", "ZBH"];
+const HEADERS = ["Zone", "Branch (SAP)", "Branch (Eduvate)", "ZBH", "Zone (Acads)", "Zone (Non Acads)"];
+
+/** Editable/required core columns — the two zone groups are optional extras. */
+const CORE_HEADERS = HEADERS.slice(0, 4);
+/** Display header → BranchZbhMapping field, shared by the table, import and manual-add row. */
+const FIELD_TO_PATCH: Record<string, keyof import("../types").BranchZbhMapping> = {
+  "Zone": "zone",
+  "Branch (SAP)": "branchSap",
+  "Branch (Eduvate)": "branchEduvate",
+  "ZBH": "zbh",
+  "Zone (Acads)": "zoneAcads",
+  "Zone (Non Acads)": "zoneNonAcads",
+};
 
 function normalizeKey(s: string): string {
   return s.trim().toLowerCase().replace(/[\s_\-.()]/g, "");
-}
-
-/** Match an uploaded header to one of our four expected columns. */
-function matchHeader(header: string): string | null {
-  const h = normalizeKey(header);
-  if (h === "zone") return "zone";
-  if (h === "branchsap" || h === "sapbranch" || h === "branchsapname") return "branchSap";
-  if (h === "brancheduvate" || h === "eduvatebranch" || h === "brancheduvatename") return "branchEduvate";
-  if (h === "zbh") return "zbh";
-  return null;
 }
 
 
@@ -35,7 +39,9 @@ export default function BranchZbhCard() {
   const [dragOver, setDragOver] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
-  const [newRow, setNewRow] = useState<BranchZbhMapping>({ zone: "", branchSap: "", branchEduvate: "", zbh: "" });
+  const [newRow, setNewRow] = useState<BranchZbhMapping>(
+    () => ({ zone: "", branchSap: "", branchEduvate: "", zbh: "", zoneAcads: "", zoneNonAcads: "" })
+  );
   const [manualError, setManualError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +59,10 @@ export default function BranchZbhCard() {
             r.zbh.toLowerCase().includes(q)
         )
     : rows.map((r, originalIndex) => ({ r, originalIndex }));
+
+  const downloadCurrentMapping = async () => {
+    await downloadBranchZbhMappingExcel(rows);
+  };
 
   const handleFile = async (file: File | null | undefined) => {
     setUploadError(null);
@@ -77,36 +87,51 @@ export default function BranchZbhCard() {
         setUploadError("The file appears to have no data rows.");
         return;
       }
-      // Map header row to our four fields (any column order)
-      const headerRow = matrix[0].map((h) => matchHeader(String(h)));
-      const missing = [0, 1, 2, 3].filter((i) => !headerRow.includes(String(i) as never));
-      if (headerRow.filter(Boolean).length < 4) {
+      // Map each header to one of our fields (any column order). The four
+      // core columns are required; Zone (Acads) / Zone (Non Acads) are
+      // optional so the 4-column template keeps importing cleanly.
+      const headerRow = matrix[0].map((h) => {
+        const nh = normalizeKey(String(h));
+        if (nh === "zone") return "zone";
+        if (nh === "branchsap" || nh === "sapbranch" || nh === "branchsapname") return "branchSap";
+        if (nh === "brancheduvate" || nh === "eduvatebranch" || nh === "brancheduvatename") return "branchEduvate";
+        if (nh === "zbh") return "zbh";
+        if (nh === "zoneacads" || nh === "acadzone" || nh === "zoneacademic" || nh === "acadzonegroup") return "zoneAcads";
+        if (nh === "zonenonacads" || nh === "nonacadszone" || nh === "zonenonacademic" || nh === "nonacadzonegroup") return "zoneNonAcads";
+        return null;
+      });
+      const coreIdx = CORE_HEADERS.map((name) =>
+        headerRow.findIndex((h) => h === FIELD_TO_PATCH[name])
+      );
+      if (coreIdx.some((i) => i === -1)) {
         setUploadError(
-          `Could not find all 4 required columns (Zone, Branch (SAP), Branch (Eduvate), ZBH). Found: ${
-            headerRow.filter(Boolean).length
-          } of 4.`
+          "Could not find all 4 required columns (Zone, Branch (SAP), Branch (Eduvate), ZBH). Optional extras: Zone (Acads), Zone (Non Acads)."
         );
         return;
       }
-      const idxOf = (field: string) => headerRow.findIndex((h) => h === field);
+      const acadsIdx = headerRow.findIndex((h) => h === "zoneAcads");
+      const nonAcadsIdx = headerRow.findIndex((h) => h === "zoneNonAcads");
       const parsed: BranchZbhMapping[] = [];
       for (let r = 1; r < matrix.length; r++) {
         const row = matrix[r];
         const m: BranchZbhMapping = {
-          zone: String(row[idxOf("zone")] ?? "").trim(),
-          branchSap: String(row[idxOf("branchSap")] ?? "").trim(),
-          branchEduvate: String(row[idxOf("branchEduvate")] ?? "").trim(),
-          zbh: String(row[idxOf("zbh")] ?? "").trim(),
+          zone: String(row[coreIdx[0]] ?? "").trim(),
+          branchSap: String(row[coreIdx[1]] ?? "").trim(),
+          branchEduvate: String(row[coreIdx[2]] ?? "").trim(),
+          zbh: String(row[coreIdx[3]] ?? "").trim(),
         };
+        if (acadsIdx !== -1) m.zoneAcads = String(row[acadsIdx] ?? "").trim();
+        if (nonAcadsIdx !== -1) m.zoneNonAcads = String(row[nonAcadsIdx] ?? "").trim();
         if (m.zone || m.branchSap || m.branchEduvate || m.zbh) parsed.push(m);
       }
       if (parsed.length === 0) {
         setUploadError("No data rows found under the header.");
         return;
       }
-      void missing;
       setRows(parsed);
-      setUploadInfo(`Loaded ${parsed.length} mapping row${parsed.length === 1 ? "" : "s"} from “${file.name}” (replaces the previous list).`);
+      setUploadInfo(
+        `Loaded ${parsed.length} mapping row${parsed.length === 1 ? "" : "s"} from “${file.name}” (replaces the previous list).`
+      );
     } catch {
       setUploadError("Could not read the file. Please check it is a valid Excel/CSV file.");
     }
@@ -115,9 +140,9 @@ export default function BranchZbhCard() {
   const downloadTemplate = async () => {
     const XLSX = await import("xlsx");
     const ws = XLSX.utils.aoa_to_sheet([
-      ["Zone", "Branch (SAP)", "Branch (Eduvate)", "ZBH"],
-      ["North", "OIS Dwarka Sector-19", "Dwarka 19", "ZBH-DL-01"],
-      ["South", "OIS Mysore", "Mysore Main", "ZBH-KA-04"],
+      HEADERS,
+      ["North", "OIS Dwarka Sector-19", "Dwarka 19", "ZBH-DL-01", "BC", "BC"],
+      ["South", "OIS Mysore", "Mysore Main", "ZBH-KA-04", "", ""],
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Branch ZBH Mapping");
@@ -158,9 +183,9 @@ export default function BranchZbhCard() {
       </div>
       <div className="card-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <p className="drawer-hint">
-          Upload an Excel file with columns <b>Zone | Branch (SAP) | Branch (Eduvate) | ZBH</b> to
-          replace the mapping in one go, or add rows manually. Everything is stored in the K12
-          Central database.
+          Upload an Excel file with columns <b>Zone | Branch (SAP) | Branch (Eduvate) | ZBH</b> (plus
+          the two optional zone-group columns — used by Inventory Re-Order) to replace the mapping in
+          one go, or add rows manually. Everything is stored in the K12 Central database.
         </p>
 
         <div
@@ -185,20 +210,33 @@ export default function BranchZbhCard() {
               Drop mapping file here
             </div>
             <div className="dropzone-sub" style={{ fontSize: 12 }}>
-              or click to browse · columns: Zone | Branch (SAP) | Branch (Eduvate) | ZBH
+              or click to browse · columns: Zone | Branch (SAP) | Branch (Eduvate) | ZBH (+ optional Zone (Acads), Zone (Non Acads))
             </div>
           </div>
-          <button
-            className="btn"
-            style={{ marginTop: 10 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              void downloadTemplate();
-            }}
-          >
-            <GearIcon size={14} />
-            Download template
-          </button>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <button
+              className="btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                void downloadTemplate();
+              }}
+            >
+              <GearIcon size={14} />
+              Download template
+            </button>
+            <button
+              className="btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                void downloadCurrentMapping();
+              }}
+              disabled={rows.length === 0}
+              title="Download every mapped row as an Excel file — fill in the Zone (Acads) / Zone (Non Acads) columns and re-import"
+            >
+              <DownloadIcon size={14} />
+              Download current mapping
+            </button>
+          </div>
         </div>
 
         {uploadError && (
@@ -264,15 +302,18 @@ export default function BranchZbhCard() {
                   {visibleRows.map(({ r, originalIndex }, vi) => (
                     <tr key={originalIndex}>
                       <td className="mapping-idx">{q ? vi + 1 : originalIndex + 1}</td>
-                      {(["zone", "branchSap", "branchEduvate", "zbh"] as const).map((f) => (
-                        <td key={f}>
-                          <input
-                            className="cell-edit"
-                            value={String(r[f])}
-                            onChange={(e) => updateCell(originalIndex, f, e.target.value)}
-                          />
-                        </td>
-                      ))}
+                      {HEADERS.map((h) => {
+                        const field = FIELD_TO_PATCH[h];
+                        return (
+                          <td key={h}>
+                            <input
+                              className="cell-edit"
+                              value={String(r[field] ?? "")}
+                              onChange={(e) => updateCell(originalIndex, field, e.target.value)}
+                            />
+                          </td>
+                        );
+                      })}
                       <td>
                         <button
                           className="icon-btn danger"
@@ -286,7 +327,7 @@ export default function BranchZbhCard() {
                   ))}
                   {visibleRows.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="table-empty">
+                      <td colSpan={HEADERS.length + 2} className="table-empty">
                         No mapping rows match “{search.trim()}”.
                       </td>
                     </tr>
@@ -298,12 +339,12 @@ export default function BranchZbhCard() {
         )}
 
         <div className="manual-add">
-          {(["zone", "branchSap", "branchEduvate", "zbh"] as const).map((f) => (
+          {HEADERS.map((h) => (
             <input
-              key={f}
-              placeholder={HEADERS[["zone", "branchSap", "branchEduvate", "zbh"].indexOf(f)]}
-              value={newRow[f]}
-              onChange={(e) => setNewRow({ ...newRow, [f]: e.target.value })}
+              key={h}
+              placeholder={h}
+              value={String(newRow[FIELD_TO_PATCH[h]] ?? "")}
+              onChange={(e) => setNewRow({ ...newRow, [FIELD_TO_PATCH[h]]: e.target.value })}
             />
           ))}
           <button className="btn primary" onClick={addManualRow}>

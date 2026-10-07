@@ -6,6 +6,7 @@ import HomePage from "./pages/HomePage";
 import PendingGrnPage from "./pages/PendingGrnPage";
 import HistoricReportPage from "./pages/HistoricReportPage";
 import PoPage from "./pages/PoPage";
+import InventoryReorderPage from "./components/InventoryReorderPage";
 import SettingsPage from "./pages/SettingsPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import LoginScreen from "./components/LoginScreen";
@@ -89,6 +90,8 @@ function Shell() {
     pageContent = <HistoricReportPage />;
   } else if (activePage === "po-tracking") {
     pageContent = <PoPage />;
+  } else if (activePage === "inventory-reorder") {
+    pageContent = <InventoryReorderPage />;
   } else if (activePage === "settings") {
     pageContent = <SettingsPage />;
   } else {

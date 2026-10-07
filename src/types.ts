@@ -3,6 +3,10 @@ export type BranchZbhMapping = {
   branchSap: string;
   branchEduvate: string;
   zbh: string;
+  /** Zone grouping for academic (books) supplies — e.g. "BC" for Bangalore|Chennai. */
+  zoneAcads?: string;
+  /** Zone grouping for non-academic (uniforms etc.) supplies. */
+  zoneNonAcads?: string;
 };
 
 export type NavItem = {

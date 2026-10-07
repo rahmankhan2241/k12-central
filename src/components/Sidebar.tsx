@@ -7,6 +7,7 @@ import {
   UploadIcon,
   SearchIcon,
   GearIcon,
+  BoxIcon,
 } from "../icons";
 
 type SidebarProps = {
@@ -44,6 +45,25 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
         icon: <FileReportIcon />,
         badge: "New",
         keywords: ["po", "purchase", "order", "sku", "material", "stock", "qty", "tracking"],
+      },
+      {
+        id: "inventory-reorder",
+        label: "Inventory Re-Order 27-28",
+        icon: <BoxIcon />,
+        badge: "27-28",
+        keywords: [
+          "inventory",
+          "re-order",
+          "reorder",
+          "re",
+          "order",
+          "27-28",
+          "2027",
+          "books",
+          "uniform",
+          "stock",
+          "zone",
+        ],
       },
     ],
   },
@@ -115,13 +135,19 @@ export default function Sidebar({ collapsed, activePage, onNavigate, canAccess }
             {section.items.map((item) => (
               <button
                 key={item.id}
-                className={`nav-item ${activePage === item.id ? "active" : ""}`}
+                className={`nav-item ${activePage === item.id ? "active" : ""} ${
+                  item.id === "inventory-reorder" ? "nav-item-special" : ""
+                }`}
                 onClick={() => onNavigate(item.id)}
                 title={item.label}
               >
                 <span className="nav-icon">{item.icon}</span>
                 <span className="nav-label">{item.label}</span>
-                {item.badge && <span className="nav-badge">{item.badge}</span>}
+                {item.badge && (
+                  <span className={`nav-badge ${item.id === "inventory-reorder" ? "special" : ""}`}>
+                    {item.badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>

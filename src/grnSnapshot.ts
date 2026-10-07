@@ -116,3 +116,34 @@ export async function clearGrnSnapshot(): Promise<void> {
     // ignore — best effort
   }
 }
+
+/**
+ * Export the CURRENT Branch & ZBH mapping (including the optional Zone (Acads)
+ * / Zone (Non Acads) columns) as an Excel file the admin can edit and
+ * re-import through Settings → Pending GRN Related → Branch & ZBH Mapping.
+ */
+export async function downloadBranchZbhMappingExcel(
+  rows: import("./types").BranchZbhMapping[]
+): Promise<void> {
+  const XLSX = await import("xlsx");
+  const header = [
+    "Zone",
+    "Branch (SAP)",
+    "Branch (Eduvate)",
+    "ZBH",
+    "Zone (Acads)",
+    "Zone (Non Acads)",
+  ];
+  const body = rows.map((r) => [
+    r.zone,
+    r.branchSap,
+    r.branchEduvate,
+    r.zbh,
+    r.zoneAcads ?? "",
+    r.zoneNonAcads ?? "",
+  ]);
+  const ws = XLSX.utils.aoa_to_sheet([header, ...body]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Branch ZBH Mapping");
+  XLSX.writeFile(wb, "Branch_ZBH_Mapping_Current.xlsx");
+}
