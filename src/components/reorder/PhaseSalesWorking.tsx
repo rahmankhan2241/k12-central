@@ -1,13 +1,11 @@
 import { useMemo, useState } from "react";
 import { CalendarIcon, RefreshIcon } from "../../icons";
 import {
+  buildPhaseCalendar,
   FALLBACK_PLANNING_CONFIG,
   formatDMY,
-  generatePhases,
-  markCurrentPhase,
   ordinal,
   parseISODate,
-  phaseDaysLeft,
   todayISO,
 } from "../../reorderMasters";
 import type { ReorderData } from "../../useReorderData";
@@ -70,11 +68,10 @@ export default function PhaseSalesWorking({
     return FALLBACK_PLANNING_CONFIG;
   }, [data.config]);
 
-  const phases = useMemo(
-    () => markCurrentPhase(generatePhases(planning), currentISO),
-    [planning, currentISO]
-  );
-  const currentPhase = phases.find((p) => p.current) ?? null;
+  // The phase containing the current date is always re-numbered as the 1st
+  // displayed row; all dates and Days Left values recalculate whenever the
+  // current date changes.
+  const phases = useMemo(() => buildPhaseCalendar(planning, currentISO), [planning, currentISO]);
   const startDate = parseISODate(planning.phase_start_date);
 
   return (
@@ -140,16 +137,18 @@ export default function PhaseSalesWorking({
         <div className="card-head">
           <div className="card-title">Phase Calculation Table</div>
           <span className="row-count">
-            {phases.length} phases · generated from the planning config (not entered manually)
+            {phases.length} phases · rolling window from the current phase (generated, not entered
+            manually)
           </span>
         </div>
         <div className="card-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {!currentPhase && parseISODate(currentISO) < startDate && (
+          {parseISODate(currentISO) < startDate && (
             <div className="validation-banner info">
               <CalendarIcon size={15} />
               <div>
-                The current date is before the planning start ({formatDMY(startDate)}) — no phase is
-                active yet. Use the date override above to preview a phase.
+                The current date is before the planning start ({formatDMY(startDate)}) — the table
+                still begins at the phase containing the current date, on the same continuous{" "}
+                {planning.phase_duration_days}-day grid.
               </div>
             </div>
           )}
@@ -164,27 +163,26 @@ export default function PhaseSalesWorking({
                 </tr>
               </thead>
               <tbody>
-                {phases.map((p) => {
-                  const daysLeft = phaseDaysLeft(p, currentISO);
-                  return (
-                    <tr key={p.number} className={p.current ? "phase-current" : ""}>
-                      <td>
-                        {ordinal(p.number)} Phase
-                        {p.current && <span className="badge green phase-badge">Current</span>}
-                      </td>
-                      <td>{formatDMY(p.start)}</td>
-                      <td>{formatDMY(p.end)}</td>
-                      <td>{p.current || daysLeft === null ? "—" : daysLeft}</td>
-                    </tr>
-                  );
-                })}
+                {phases.map((p) => (
+                  <tr key={p.number} className={p.current ? "phase-current" : ""}>
+                    <td>
+                      {ordinal(p.number)} Phase
+                      {p.current && <span className="badge green phase-badge">Current</span>}
+                    </td>
+                    <td>{formatDMY(p.start)}</td>
+                    <td>{formatDMY(p.end)}</td>
+                    <td>{p.daysLeft}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
           <p className="drawer-hint" style={{ margin: 0 }}>
-            Each phase is a {planning.phase_duration_days}-day window. Phase 1 starts{" "}
-            {formatDMY(startDate)}; every next phase starts the day after the previous one ends.
-            Days Left counts the days remaining from the current date until that phase ends.
+            Each phase is a {planning.phase_duration_days}-day window (both dates inclusive). The
+            phase containing the Current Date is always shown first as 1st Phase (Current); every
+            next phase starts the day after the previous one ends. Days Left counts the remaining
+            days including the current date (future phases show the full{" "}
+            {planning.phase_duration_days}-day duration).
           </p>
         </div>
       </div>

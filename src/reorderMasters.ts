@@ -2,11 +2,13 @@
  * Inventory Re-Order 27-28 — master-data types and planning-calendar helpers.
  *
  * The phase calendar is NOT stored as a big static table. It is generated
- * deterministically from the planning config row (planning year, phase start
- * date, phase duration): Phase 1 = [start, start + duration - 1], and every
- * next phase starts the day after the previous one ends. The last phase is
- * clamped to 31-Dec of the planning calendar year so it never spills into the
- * next session year.
+ * deterministically as a continuous grid anchored at the planning config's
+ * phase start date: each phase = [start, start + duration - 1] and the next
+ * phase starts the day after the previous one ends, indefinitely.
+ *
+ * The displayed table is a rolling window: the phase that CONTAINS the
+ * current date is always shown first as "1st Phase (Current)", followed by
+ * the next phases — it never assumes the table starts on a fixed date.
  */
 
 export type ReorderZone = {
@@ -50,11 +52,18 @@ export type ReorderPlanningConfig = {
 };
 
 export type ReorderPhase = {
+  /** Position in the displayed table: 1 = the phase containing the current date. */
   number: number;
   start: Date;
   end: Date;
-  /** True when the selected current date falls inside this phase. */
+  /** True for the phase containing the current date (always the 1st row). */
   current: boolean;
+  /**
+   * Days remaining in the phase, counted INCLUSIVELY from the current date
+   * (current 08-Feb, phase ends 08-Feb → 1; ends 14-Feb → 7). Future phases
+   * always show the full phase duration.
+   */
+  daysLeft: number;
 };
 
 /** Used when the planning-config row cannot be loaded (e.g. offline). */
@@ -105,50 +114,52 @@ export function ordinal(n: number): string {
   }
 }
 
-/** Planning year "2027-28" → the calendar year the phases run in (2027). */
-export function planningCalendarYear(planningYear: string): number {
-  const y = parseInt(planningYear.slice(0, 4), 10);
-  return Number.isFinite(y) ? y : new Date().getFullYear();
-}
+/** How many phase rows the working page shows (current phase + next 24). */
+export const PHASE_TABLE_ROWS = 25;
 
 /**
- * Generate the whole phase calendar for the planning year. 15-day
- * non-overlapping phases: next start = previous end + 1 day.
+ * Build the rolling phase table. The continuous grid is anchored at the
+ * planning config's phase start date, and the phase that contains the
+ * current date is ALWAYS re-numbered as the 1st displayed row:
+ *
+ *   Current = 05-Feb, phase [01-Feb → 15-Feb] →
+ *     1st Phase (Current) | 01-Feb | 15-Feb | 11
+ *     2nd Phase           | 16-Feb | 02-Mar | 15
+ *     3rd Phase           | 03-Mar | 17-Mar | 15  …
+ *
+ * "Days Left" counts the days remaining INCLUSIVELY from the current date
+ * (current 08-Feb, phase ends 08-Feb → 1; ends 14-Feb → 7). Every future
+ * phase shows the full phase duration. Dates recalculate on every call, so
+ * the table follows the current date automatically — including dates before
+ * the planning start, where the containing phase gets a negative index.
  */
-export function generatePhases(
-  config: Pick<ReorderPlanningConfig, "planning_year" | "phase_start_date" | "phase_duration_days">
+export function buildPhaseCalendar(
+  config: Pick<ReorderPlanningConfig, "phase_start_date" | "phase_duration_days">,
+  currentISO: string,
+  rows: number = PHASE_TABLE_ROWS
 ): ReorderPhase[] {
   const duration = Math.max(1, Math.floor(config.phase_duration_days || 15));
-  const yearEnd = new Date(planningCalendarYear(config.planning_year), 11, 31);
+  const anchor = parseISODate(config.phase_start_date);
+  const cur = parseISODate(currentISO);
+
+  // Index of the anchored 15-day phase that contains the current date
+  // (negative when the date is before the planning start).
+  const offsetDays = Math.round((cur.getTime() - anchor.getTime()) / MS_PER_DAY);
+  const currentIndex = Math.floor(offsetDays / duration);
+
   const phases: ReorderPhase[] = [];
-  let start = parseISODate(config.phase_start_date);
-  let number = 1;
-  while (start <= yearEnd) {
-    const rawEnd = new Date(start);
-    rawEnd.setDate(rawEnd.getDate() + duration - 1);
-    const end = rawEnd > yearEnd ? yearEnd : rawEnd;
-    phases.push({ number, start: new Date(start), end, current: false });
-    const next = new Date(end);
-    next.setDate(next.getDate() + 1);
-    start = next;
-    number += 1;
+  for (let i = 0; i < rows; i += 1) {
+    const start = new Date(anchor);
+    start.setDate(start.getDate() + (currentIndex + i) * duration);
+    const end = new Date(start);
+    end.setDate(end.getDate() + duration - 1);
+    phases.push({
+      number: i + 1,
+      start,
+      end,
+      current: i === 0,
+      daysLeft: i === 0 ? Math.round((end.getTime() - cur.getTime()) / MS_PER_DAY) + 1 : duration,
+    });
   }
   return phases;
-}
-
-/** Flag the phase that contains the given current date. */
-export function markCurrentPhase(phases: ReorderPhase[], currentISO: string): ReorderPhase[] {
-  const cur = parseISODate(currentISO);
-  return phases.map((p) => ({ ...p, current: cur >= p.start && cur <= p.end }));
-}
-
-/**
- * Days still to run in a phase counted from the current date
- * (spec example: current = 15-Jan, 2nd phase 16→30 Jan shows 15).
- * Returns null for the current phase (shown as "—") and for past phases.
- */
-export function phaseDaysLeft(phase: ReorderPhase, currentISO: string): number | null {
-  const cur = parseISODate(currentISO);
-  const diff = Math.round((phase.end.getTime() - cur.getTime()) / MS_PER_DAY);
-  return diff > 0 ? diff : null;
 }
