@@ -99,20 +99,54 @@ const MONTH_ABBR = [
 ];
 
 /**
+ * Excel serial number → yyyy-mm-dd, using pure UTC integer arithmetic.
+ *
+ * A serial is a CALENDAR DAY, not an instant: converting it through a Date
+ * epoch and reading the result back with local getters shifts it by a whole
+ * day in zones whose offset is not a whole hour or whose historical offset
+ * is rounded (Asia/Kolkata stores 17-Mar-2027 as 16-Mar-2027). Only the
+ * UTC getters are used here, so the machine timezone cannot affect it.
+ */
+export function excelSerialToISODate(serial: number): string | null {
+  if (!Number.isFinite(serial)) return null;
+  const whole = Math.floor(serial);
+  if (whole < 1) return null;
+  // Excel counts a non-existent 1900-02-29: serial 1 = 1900-01-01, so the
+  // first 60 serials are one day behind the 1899-12-30 epoch used from 61 on.
+  const epoch = whole < 61 ? Date.UTC(1899, 11, 31) : Date.UTC(1899, 11, 30);
+  const d = new Date(epoch + whole * 86_400_000);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+
+/**
+ * A date cell that arrives as a real Date object (SheetJS cellDates). Those
+ * instants are built from the serial and can land a fraction of a second
+ * BEFORE local midnight — 17-Mar-2027 becomes 2027-03-16T18:29:59.999Z in
+ * Asia/Kolkata — which reads back as the previous day. Anything within a
+ * minute of the next local midnight is therefore snapped forward.
+ */
+function sheetDateCellToISO(d: Date): string {
+  const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  if (nextMidnight.getTime() - d.getTime() <= 60_000) return toISODate(nextMidnight);
+  return toISODate(d);
+}
+
+/**
  * Parse a date cell from an uploaded sheet. Handles real Date objects
  * (xlsx cellDates), Excel serial numbers, ISO strings, US M/D/YYYY (the
  * file convention — "01/15/2026"), D/M/Y when the first part cannot be a
  * month, and "01-Jan-2027" style labels. Returns yyyy-mm-dd or null.
+ *
+ * The parsed day is always the day the file displays — never shifted by the
+ * machine's timezone or DST rules.
  */
 export function parseSalesDateCell(value: unknown): string | null {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return toISODate(value);
+    return sheetDateCellToISO(value);
   }
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    // Excel serial: days since 1899-12-30.
-    const ms = Math.round((value - 25569) * 86_400_000);
-    const d = new Date(ms);
-    return Number.isNaN(d.getTime()) ? null : toISODate(d);
+    return excelSerialToISODate(value);
   }
   const raw = String(value ?? "").trim();
   if (!raw) return null;

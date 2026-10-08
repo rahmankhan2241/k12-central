@@ -56,7 +56,11 @@ export default function PhaseSalesImportCard({
     try {
       const buf = await file.arrayBuffer();
       const XLSX = await import("xlsx");
-      const wb = XLSX.read(buf, { type: "array", cellDates: true });
+      // Dates are read as raw Excel serial numbers (NOT cellDates: true) so the
+      // parser derives the calendar day arithmetically: SheetJS date objects are
+      // built from the serial and can land a moment before local midnight, which
+      // shifted every imported date one day back in Asia/Kolkata.
+      const wb = XLSX.read(buf, { type: "array" });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const matrix = XLSX.utils.sheet_to_json<unknown[]>(ws, {
         header: 1,
