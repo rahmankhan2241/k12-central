@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CalendarIcon, RefreshIcon } from "../../icons";
 import {
   buildPhaseCalendar,
@@ -6,13 +6,11 @@ import {
   formatDMY,
   ordinal,
   parseISODate,
-  todayISO,
 } from "../../reorderMasters";
 import type { ReorderData } from "../../useReorderData";
+import { useCurrentDateOverride } from "../../useCurrentDateOverride";
 import MaterialMaster from "./MaterialMaster";
 import ReorderCrumbs from "./ReorderCrumbs";
-
-const OVERRIDE_KEY = "k12.reorder.currentDateOverride";
 
 /**
  * Expected Phase-wise Sales Working — verification/control page, not the final
@@ -29,33 +27,14 @@ export default function PhaseSalesWorking({
   onOpenAcads: () => void;
 }) {
   // Current date: dynamic system date by default; a manual override (dev tool)
-  // can be set and persists until "Reset to today" clears it.
-  const [override, setOverride] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(OVERRIDE_KEY);
-    } catch {
-      return null;
-    }
-  });
-  const currentISO = override ?? todayISO();
-
-  const setCurrentDate = (iso: string) => {
-    setOverride(iso);
-    try {
-      localStorage.setItem(OVERRIDE_KEY, iso);
-    } catch {
-      // ignore
-    }
-  };
-
-  const resetCurrentDate = () => {
-    setOverride(null);
-    try {
-      localStorage.removeItem(OVERRIDE_KEY);
-    } catch {
-      // ignore
-    }
-  };
+  // can be set and persists until "Reset to today" clears it. Shared with the
+  // Lead Time page so both always show the same current date.
+  const {
+    currentISO,
+    isOverride: override,
+    setCurrentDate,
+    resetCurrentDate,
+  } = useCurrentDateOverride();
 
   const planning = useMemo(() => {
     if (data.config) {

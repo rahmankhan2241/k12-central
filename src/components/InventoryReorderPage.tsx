@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ClockIcon } from "../icons";
 import { useReorderData } from "../useReorderData";
 import AcadsDashboard from "./reorder/AcadsDashboard";
+import LeadTimeRequirement from "./reorder/LeadTimeRequirement";
 import NonAcadsPlaceholder from "./reorder/NonAcadsPlaceholder";
 import PhaseSalesWorking from "./reorder/PhaseSalesWorking";
 import ReorderEntry from "./reorder/ReorderEntry";
@@ -16,7 +17,7 @@ import WorkingSection from "./reorder/WorkingSection";
  * defined. Later steps (expected sales calc, growth calc, forecasting…)
  * plug in as new Working modules without changing this skeleton.
  */
-type View = "entry" | "acads" | "non-acads" | "working" | "phase-sales";
+type View = "entry" | "acads" | "non-acads" | "working" | "phase-sales" | "lead-time";
 
 export default function InventoryReorderPage() {
   const [view, setView] = useState<View>("entry");
@@ -41,10 +42,21 @@ export default function InventoryReorderPage() {
       )}
       {view === "non-acads" && <NonAcadsPlaceholder onBack={() => setView("entry")} />}
       {view === "working" && (
-        <WorkingSection onBack={() => setView("acads")} onOpenPhaseSales={() => setView("phase-sales")} />
+        <WorkingSection
+          onBack={() => setView("acads")}
+          onOpenPhaseSales={() => setView("phase-sales")}
+          onOpenLeadTime={() => setView("lead-time")}
+        />
       )}
       {view === "phase-sales" && (
         <PhaseSalesWorking
+          data={data}
+          onBack={() => setView("working")}
+          onOpenAcads={() => setView("acads")}
+        />
+      )}
+      {view === "lead-time" && (
+        <LeadTimeRequirement
           data={data}
           onBack={() => setView("working")}
           onOpenAcads={() => setView("acads")}

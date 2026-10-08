@@ -23,6 +23,13 @@ const WORKING_MODULES: WorkingModule[] = [
     enabled: true,
   },
   {
+    id: "lead-time",
+    title: "Lead Time Requirement",
+    desc: "45-day requirement per SKU from the current date using zone × grade phase sales data.",
+    icon: "growth",
+    enabled: true,
+  },
+  {
     id: "growth",
     title: "Growth Calculation",
     desc: "Compare 27-28 vs 26-27 payments per zone and grade to find the current growth pattern.",
@@ -34,9 +41,11 @@ const WORKING_MODULES: WorkingModule[] = [
 export default function WorkingSection({
   onBack,
   onOpenPhaseSales,
+  onOpenLeadTime,
 }: {
   onBack: () => void;
   onOpenPhaseSales: () => void;
+  onOpenLeadTime: () => void;
 }) {
   const iconFor = (id: string) =>
     id === "calendar" ? <CalendarIcon size={22} /> : <TrendingUpIcon size={22} />;
@@ -68,7 +77,7 @@ export default function WorkingSection({
               type="button"
               key={m.id}
               className="ro-card enabled"
-              onClick={onOpenPhaseSales}
+              onClick={m.id === "lead-time" ? onOpenLeadTime : onOpenPhaseSales}
               data-module={m.id}
             >
               <span className="ro-card-icon">{iconFor(m.icon)}</span>
