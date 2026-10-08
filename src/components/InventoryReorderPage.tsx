@@ -31,10 +31,6 @@ export default function InventoryReorderPage() {
           </span>
           Inventory Re-Order 27-28
         </h1>
-        <p className="page-subtitle">
-          Planning and working area for the 2027-28 session — built on the same daily payment feed
-          that powers the Historic Report.
-        </p>
       </div>
 
       {view === "entry" && (

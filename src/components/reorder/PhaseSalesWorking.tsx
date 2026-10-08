@@ -119,17 +119,6 @@ export default function PhaseSalesWorking({
             Reset to today
           </button>
         </div>
-        <div className="ro-date-config">
-          <span>
-            Planning year <b>{planning.planning_year}</b>
-          </span>
-          <span>
-            Phase duration <b>{planning.phase_duration_days} days</b>
-          </span>
-          <span>
-            Calendar starts <b>{formatDMY(startDate)}</b>
-          </span>
-        </div>
       </div>
 
       {/* ---------- Phase Calculation Table ---------- */}

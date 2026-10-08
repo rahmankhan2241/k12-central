@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronIcon } from "../YearDropdownIcons";
 import { CloseIcon, PlusIcon } from "../../icons";
 
@@ -27,6 +27,9 @@ export default function MasterTagSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<"down" | "up">("down");
+  const [menuHeight, setMenuHeight] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -43,6 +46,32 @@ export default function MasterTagSelect({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  // Keep the popover fully visible inside the modal: open downwards when
+  // there is room, flip up when the field sits low in the modal, and size the
+  // list to the available space so the whole master is visible at once
+  // whenever it fits (two columns for longer masters such as zones).
+  useLayoutEffect(() => {
+    if (!open) return;
+    const box = boxRef.current;
+    if (!box) return;
+    const rect = box.getBoundingClientRect();
+    const modalRect = box.closest(".modal")?.getBoundingClientRect();
+    const limitTop = Math.max(modalRect ? modalRect.top : 0, 0);
+    const limitBottom = Math.min(
+      modalRect ? modalRect.bottom : window.innerHeight,
+      window.innerHeight
+    );
+    const below = limitBottom - rect.bottom - 12;
+    const above = rect.top - limitTop - 12;
+    const columns = options.length >= 8 ? 2 : 1;
+    const rowsWanted = Math.ceil(Math.min(options.length, 16) / columns);
+    const wanted = Math.min(rowsWanted, 8) * 34 + 60;
+    const down = below >= wanted || below >= above;
+    const space = Math.max(160, down ? below : above);
+    setPlacement(down ? "down" : "up");
+    setMenuHeight(Math.min(wanted, space));
+  }, [open, options.length]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -66,6 +95,7 @@ export default function MasterTagSelect({
   return (
     <div className="tagselect" ref={ref}>
       <div
+        ref={boxRef}
         className={`tagselect-box ${open ? "open" : ""}`}
         role="button"
         tabIndex={0}
@@ -101,7 +131,10 @@ export default function MasterTagSelect({
       </div>
 
       {open && (
-        <div className="tagselect-menu">
+        <div
+          className={`tagselect-menu ${placement === "up" ? "up" : ""}`}
+          style={menuHeight ? { maxHeight: menuHeight } : undefined}
+        >
           <div className="tagselect-add">
             <input
               autoFocus
@@ -120,7 +153,10 @@ export default function MasterTagSelect({
               Add
             </button>
           </div>
-          <div className="tagselect-list">
+          <div
+            className={`tagselect-list ${options.length >= 8 ? "cols-2" : ""}`}
+            style={menuHeight ? { maxHeight: Math.max(120, menuHeight - 60) } : undefined}
+          >
             {visible.map((opt) => (
               <label key={opt} className="msel-item">
                 <input type="checkbox" checked={selected.includes(opt)} onChange={() => toggle(opt)} />
