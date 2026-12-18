@@ -1,0 +1,907 @@
+/* ==============================
+   Track Admission
+   ============================== */
+
+.admission-panel {
+  --stage-enquiry: #64748b;
+  --stage-enquiry-soft: #f1f5f9;
+  --stage-applied: #2c5fa8;
+  --stage-applied-soft: #e8f0fb;
+  --stage-registered: #b45309;
+  --stage-registered-soft: #fff4e0;
+  --stage-admitted: #1e9e6a;
+  --stage-admitted-soft: #e4f6ed;
+  --stage-closed: #94a3b8;
+  --stage-closed-soft: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---- Heading ---- */
+.admission-head {
+  margin-bottom: 2px;
+}
+
+.admission-head h2 {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--navy-900);
+  letter-spacing: -0.2px;
+}
+
+.admission-head p {
+  margin-top: 6px;
+  max-width: 720px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+/* ---- Setup card ---- */
+.admission-setup {
+  padding: 18px 20px 16px;
+}
+
+.admission-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+}
+
+.admission-field-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admission-field-inline > span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.55px;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.admission-field-inline select,
+.admission-field-inline input[type="date"] {
+  height: 38px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--blue-50);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 11px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.admission-field-inline select {
+  padding-right: 28px;
+}
+
+.admission-field-inline select:hover,
+.admission-field-inline input[type="date"]:hover {
+  border-color: #b6c7dd;
+}
+
+.admission-field-inline select:focus,
+.admission-field-inline input[type="date"]:focus {
+  border-color: var(--blue-600);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(44, 95, 168, 0.15);
+}
+
+.admission-check {
+  grid-column: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  cursor: pointer;
+  user-select: none;
+}
+
+.admission-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue-600);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.admission-setup-actions {
+  grid-column: 3 / span 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+
+.admission-setup-actions .btn {
+  height: 38px;
+  padding: 0 16px;
+}
+
+/* ---- Connection / meta strip ---- */
+.admission-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.admission-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c2cedd;
+  flex-shrink: 0;
+}
+
+.admission-dot.ok {
+  background: var(--green-600);
+  box-shadow: 0 0 0 3px rgba(30, 158, 106, 0.18);
+}
+
+/* ---- Warnings, progress ---- */
+.admission-warn {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff8e6;
+  border: 1px solid #f3ddab;
+  color: var(--amber-600);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+.admission-setup .upload-error {
+  margin-top: 12px;
+}
+
+.admission-progress-wrap {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admission-progress {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line-soft);
+  overflow: hidden;
+}
+
+.admission-progress span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--blue-600), #3a74c4);
+  transition: width 0.25s ease;
+}
+
+.admission-progress-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.admission-warnings {
+  margin-top: 12px;
+  border: 1px solid #f3ddab;
+  background: #fffaf0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--amber-600);
+}
+
+.admission-warnings summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.admission-warnings ul {
+  margin: 8px 0 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  word-break: break-word;
+}
+
+/* ---- Filters bar ---- */
+.admission-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 16px;
+}
+
+.admission-filters .filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admission-search {
+  width: 260px;
+}
+
+.admission-search input {
+  width: 100%;
+}
+
+/* ---- Stage cards ---- */
+.admission-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admission-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--stage-color, var(--stage-enquiry));
+  border-radius: 12px;
+  padding: 13px 15px 12px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.admission-stage-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.admission-stage-card.active {
+  border-color: var(--stage-color, var(--blue-600));
+  background: var(--stage-soft, var(--blue-50));
+  box-shadow: 0 0 0 3px rgba(44, 95, 168, 0.12);
+}
+
+.admission-stage-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.admission-stage-name .admission-dot {
+  background: var(--stage-color, var(--stage-enquiry));
+}
+
+.admission-stage-count {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--navy-900);
+}
+
+.admission-stage-avg {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.stage-enquiry {
+  --stage-color: var(--stage-enquiry);
+  --stage-soft: var(--stage-enquiry-soft);
+}
+.stage-applied {
+  --stage-color: var(--stage-applied);
+  --stage-soft: var(--stage-applied-soft);
+}
+.stage-registered {
+  --stage-color: var(--stage-registered);
+  --stage-soft: var(--stage-registered-soft);
+}
+.stage-admitted {
+  --stage-color: var(--stage-admitted);
+  --stage-soft: var(--stage-admitted-soft);
+}
+.stage-closed {
+  --stage-color: var(--stage-closed);
+  --stage-soft: var(--stage-closed-soft);
+}
+
+.admission-caption {
+  margin: 0 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+/* ---- Status values card ---- */
+.admission-status-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.admission-status-card > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 13px 18px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--navy-900);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admission-status-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admission-status-card > summary::before {
+  content: "▸";
+  color: var(--ink-faint);
+  font-size: 12px;
+  transition: transform 0.15s ease;
+}
+
+.admission-status-card[open] > summary {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.admission-status-card[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.admission-status-body {
+  max-height: 320px;
+  padding: 0 18px;
+}
+
+.admission-status-table {
+  min-width: 420px;
+  margin-top: 2px;
+}
+
+/* ---- View bar ---- */
+.admission-viewbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.admission-view-switch {
+  display: inline-flex;
+  background: #e8eef7;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.admission-view-switch button {
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 7px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  transition: all 0.15s ease;
+}
+
+.admission-view-switch button:hover {
+  color: var(--blue-700);
+}
+
+.admission-view-switch button.active {
+  background: #fff;
+  color: var(--blue-700);
+  box-shadow: var(--shadow-sm);
+}
+
+.admission-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.admission-sort select {
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 0 8px;
+  outline: none;
+}
+
+.admission-sort select:focus {
+  border-color: var(--blue-600);
+  box-shadow: 0 0 0 3px rgba(44, 95, 168, 0.15);
+}
+
+.admission-viewbar > .btn {
+  margin-left: auto;
+}
+
+/* ---- Board ---- */
+.admission-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.admission-column {
+  display: flex;
+  flex-direction: column;
+  background: #f8fafd;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  max-height: 640px;
+}
+
+.admission-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--stage-soft, #eef2f8);
+  color: var(--navy-900);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  box-shadow: inset 0 3px 0 var(--stage-color, var(--stage-enquiry));
+}
+
+.admission-column-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.admission-column-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.admission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.admission-card:hover {
+  border-color: var(--stage-color, var(--blue-600));
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.admission-card-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--navy-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admission-card-meta {
+  font-size: 12px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admission-card-app {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.admission-card-bottom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.admission-days {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: var(--blue-50);
+  border: 1px solid var(--line-soft);
+  border-radius: 99px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.admission-attention {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--red-600);
+  background: var(--red-50);
+  border: 1px solid #f3caca;
+  border-radius: 99px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.admission-missing {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.admission-empty {
+  text-align: center;
+  padding: 18px 10px;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+.admission-column-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  color: var(--ink-faint);
+  background: #fff;
+}
+
+/* ---- Table view ---- */
+.admission-table-wrap {
+  max-height: 640px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.admission-table {
+  min-width: 1400px;
+}
+
+.admission-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 0;
+}
+
+.admission-sort-btn:hover {
+  color: #fff;
+}
+
+.admission-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.admission-pager .btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* ---- Stage chips ---- */
+.admission-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--stage-color, var(--stage-enquiry));
+  background: var(--stage-soft, var(--stage-enquiry-soft));
+  border: 1px solid transparent;
+}
+
+/* ---- Stuck section ---- */
+.admission-stuck {
+  overflow: hidden;
+}
+
+.admission-stuck .card-head {
+  flex-wrap: wrap;
+}
+
+.admission-stuck-title {
+  flex-wrap: wrap;
+  font-weight: 700;
+}
+
+.admission-number {
+  width: 62px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--blue-50);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+.admission-number:focus {
+  border-color: var(--blue-600);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(44, 95, 168, 0.15);
+}
+
+.admission-stuck-table {
+  min-width: 760px;
+}
+
+.admission-stuck .admission-caption {
+  margin: 0;
+}
+
+/* ---- Student detail modal ---- */
+.admission-detail {
+  width: 100%;
+  max-width: 780px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: modal-in 0.18s ease;
+}
+
+.admission-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  background: linear-gradient(90deg, var(--navy-900), var(--navy-700));
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.admission-detail-head h3 {
+  font-size: 16px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admission-detail-head p {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.admission-detail-head .icon-btn {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: transparent;
+  flex-shrink: 0;
+}
+
+.admission-detail-head .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.admission-detail-body {
+  padding: 18px 20px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admission-detail-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  background: var(--blue-50);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.admission-detail-stats b {
+  color: var(--navy-900);
+  font-weight: 700;
+}
+
+.admission-timeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admission-timeline-step {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: #fbfcfe;
+}
+
+.admission-timeline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.admission-timeline-step .admission-dot {
+  background: var(--stage-color, var(--stage-enquiry));
+}
+
+.admission-timeline-date {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.admission-timeline-amount {
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+
+.admission-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.admission-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 7px 10px;
+  background: #fbfcfe;
+  min-width: 0;
+}
+
+.admission-field span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.admission-field strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 1100px) {
+  .admission-setup-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admission-check,
+  .admission-setup-actions {
+    grid-column: 1 / -1;
+  }
+  .admission-setup-actions {
+    justify-content: flex-start;
+  }
+  .admission-stage-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .admission-setup-grid {
+    grid-template-columns: 1fr;
+  }
+  .admission-viewbar > .btn {
+    margin-left: 0;
+  }
+  .admission-timeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -30,6 +30,7 @@ import {
   stuckRows,
 } from "../admission/stageLogic";
 import { exportAdmissionExcel } from "../admission/exportAdmissionExcel";
+import "../admission/admission.css";
 
 const DEFAULT_PRESET = presetFor(DEFAULT_YEAR_LABEL);
 const BOARD_LIMIT = 200;
