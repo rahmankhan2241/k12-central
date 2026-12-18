@@ -6,6 +6,7 @@ import HomePage from "./pages/HomePage";
 import PendingGrnPage from "./pages/PendingGrnPage";
 import HistoricReportPage from "./pages/HistoricReportPage";
 import PoPage from "./pages/PoPage";
+import TrackAdmissionPanel from "./pages/TrackAdmissionPanel";
 import InventoryReorderPage from "./components/InventoryReorderPage";
 import SettingsPage from "./pages/SettingsPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
@@ -90,6 +91,8 @@ function Shell() {
     pageContent = <HistoricReportPage />;
   } else if (activePage === "po-tracking") {
     pageContent = <PoPage />;
+  } else if (activePage === "track-admission") {
+    pageContent = <TrackAdmissionPanel />;
   } else if (activePage === "inventory-reorder") {
     pageContent = <InventoryReorderPage />;
   } else if (activePage === "settings") {

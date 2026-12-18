@@ -15,6 +15,7 @@ export type ModuleId =
   | "pending-grn"
   | "historic-report"
   | "po-tracking"
+  | "track-admission"
   | "inventory-reorder"
   | "vendors"
   | "shipments"
@@ -24,6 +25,7 @@ export const MODULES: { id: ModuleId; label: string; soon?: boolean }[] = [
   { id: "pending-grn", label: "Pending GRN Report" },
   { id: "historic-report", label: "Historic Report" },
   { id: "po-tracking", label: "PO Tracking" },
+  { id: "track-admission", label: "Track Admission" },
   { id: "inventory-reorder", label: "Inventory Re-Order 27-28" },
   { id: "vendors", label: "Vendors", soon: true },
   { id: "shipments", label: "Shipments", soon: true },

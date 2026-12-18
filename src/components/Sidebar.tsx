@@ -47,6 +47,13 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
         keywords: ["po", "purchase", "order", "sku", "material", "stock", "qty", "tracking"],
       },
       {
+        id: "track-admission",
+        label: "Track Admission",
+        icon: <ClockIcon />,
+        badge: "New",
+        keywords: ["admission", "track", "tracker", "enquiry", "application", "registration", "pipeline", "stage", "stuck"],
+      },
+      {
         id: "inventory-reorder",
         label: "Inventory Re-Order 27-28",
         icon: <BoxIcon />,
