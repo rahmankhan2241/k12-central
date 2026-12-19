@@ -36,6 +36,13 @@ const COLUMNS = [
 /** Latest Status values observed in the ERP that mean the student is closed. */
 const CLOSED_LATEST_STATUSES = new Set(["admission cancelled"]);
 
+/** The 11 columns kept for the combined Admission Summary report. */
+const SUMMARY_COLUMNS = [
+  "Class Name", "Branch Name", "Admission Date", "Enrollment Code", "Gender",
+  "Student Status", "Latest Status", "Principal Interview Status", "Staff Admission",
+  "Special Child Interview Status", "IS RTE Student",
+];
+
 let tokenCache = { token: "", at: 0 };
 let loginPromise = null;
 let yearsCache = { years: null, at: 0 };
@@ -242,6 +249,13 @@ function admissionRecord(row) {
   };
 }
 
+/** Reduce a merged row to the 11 summary columns only. */
+function summaryRecord(record) {
+  const out = {};
+  for (const column of SUMMARY_COLUMNS) out[column] = record[column] ?? "";
+  return out;
+}
+
 function applicationRecord(row) {
   const record = emptyRecord();
   record["Class Name"] = row.application__opting_class || "";
@@ -371,7 +385,7 @@ export default async function handler(req, res) {
       return res.end(JSON.stringify({ ok: true, years }));
     }
 
-    if (action !== "rows") {
+    if (action !== "rows" && action !== "summary") {
       res.writeHead(400, { ...cors, "Content-Type": "application/json" });
       return res.end(JSON.stringify({ ok: false, error: "Unknown action" }));
     }
@@ -414,34 +428,61 @@ export default async function handler(req, res) {
       branch_id: String(branchId),
     }).toString();
 
-    const [admissionResult, applicationResult, registrationResult] = await Promise.allSettled([
+    // The Total Form Report page lists per-branch totals from totalform-report,
+    // then shows/downloads the rows from the admission, application and
+    // registration reports. The summary action follows the same path.
+    const wantsSummary = action === "summary";
+    const settled = await Promise.allSettled([
+      ...(wantsSummary
+        ? [erpGet(`${FINANCE_BASE}/apiV1/report/totalform-report/?${params}`, token)]
+        : []),
       erpGet(`${FINANCE_BASE}/apiV1/report/admission-report/?${params}`, token),
       erpGet(`${FINANCE_BASE}/apiV1/report/application-report/?${params}`, token),
       erpGet(`${FINANCE_BASE}/apiV1/report/registration-report/?${params}`, token),
     ]);
+    const offset = wantsSummary ? 1 : 0;
+    const totalResult = wantsSummary ? settled[0] : null;
+    const admissionResult = settled[offset];
+    const applicationResult = settled[offset + 1];
+    const registrationResult = settled[offset + 2];
 
     const warnings = [];
+    let totals = null;
+    if (totalResult) {
+      const totalRows = rowsOf(totalResult, "totalform-report", warnings);
+      const match = totalRows.find((row) => Number(row?.branch_id) === branch.id) ?? totalRows[0];
+      if (match) {
+        totals = {
+          applications: Number(match.total_applications) || 0,
+          registrations: Number(match.total_registrations) || 0,
+          admissions: Number(match.total_admissions) || 0,
+        };
+      }
+    }
     const admissions = rowsOf(admissionResult, "admission-report", warnings);
     const applications = rowsOf(applicationResult, "application-report", warnings);
     const registrations = rowsOf(registrationResult, "registration-report", warnings);
 
     if (admissions.length === 0 && applications.length === 0 && registrations.length === 0) {
-      if (warnings.length === 3) {
-        throw new Error(warnings.map((warning) => warning.split(": ").slice(1).join(": ")).join("; "));
+      const dataWarnings = warnings.filter((warning) => !warning.startsWith("totalform-report:"));
+      if (dataWarnings.length === 3) {
+        throw new Error(dataWarnings.map((warning) => warning.split(": ").slice(1).join(": ")).join("; "));
       }
     }
 
-    const rows = mergeRows(admissions, applications, registrations);
+    const merged = mergeRows(admissions, applications, registrations);
+    const rows = wantsSummary ? merged.map(summaryRecord) : merged;
     res.writeHead(200, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify({
       ok: true,
       session,
       branch: { id: branch.id, name: branch.name },
+      ...(wantsSummary ? { totals } : {}),
       counts: {
         admissions: admissions.length,
         applications: applications.length,
         registrations: registrations.length,
-        merged: rows.length,
+        merged: merged.length,
       },
       warnings,
       rows,

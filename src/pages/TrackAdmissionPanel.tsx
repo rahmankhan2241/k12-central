@@ -14,9 +14,9 @@ export default function TrackAdmissionPanel() {
       <div className="admission-head">
         <h2>Track Admission</h2>
         <p>
-          Upload the downloaded admission report for each branch to build one combined admission
-          summary. Filter by branch, zone, grade and ERP, then view ERP level rows or grade wise
-          total admissions.
+          Select an academic year and generate the combined admission report from the ERP, or upload
+          downloaded branch report files. Filter by branch, zone, grade and ERP, then view ERP level
+          rows or grade wise total admissions.
         </p>
       </div>
       <AdmissionSummaryPanel />

@@ -201,6 +201,38 @@ export function withZones(rows: SummaryRecord[], mapping: BranchZbhMapping[]): S
   });
 }
 
+/** Format an ISO day (YYYY-MM-DD) as dd-mm-yyyy. */
+export function displayIsoDate(iso: string): string {
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : iso;
+}
+
+/**
+ * Report date range for an academic session, per the SOP:
+ *   session YYYY-(YY+1): start = (YYYY-1)-08-01,
+ *   end = the earlier of today and (YYYY+1)-12-31.
+ * Examples:
+ *   2026-27 -> 2025-08-01 to today (or 2026-12-31, whichever is earlier)
+ *   2027-28 -> 2026-08-01 to today (or 2027-12-31, whichever is earlier)
+ *   2025-26 -> 2024-08-01 to 2025-12-31
+ */
+export function reportDateRange(
+  sessionYear: string,
+  today: Date = new Date()
+): { start: string; end: string } | null {
+  const match = sessionYear.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month !== (year + 1) % 100) return null;
+  const start = `${year - 1}-08-01`;
+  const sessionEnd = `${year + 1}-12-31`;
+  const y = today.getFullYear();
+  const todayIso = `${y}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const end = todayIso < sessionEnd ? todayIso : sessionEnd;
+  return { start, end };
+}
+
 /** A record counts as an admission when it has an Admission Date. */
 export function isAdmissionRow(row: SummaryRecord): boolean {
   return Boolean(String(row["Admission Date"] ?? "").trim());

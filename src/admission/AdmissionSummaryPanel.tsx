@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import MultiSelect from "../components/MultiSelect";
 import {
   AlertIcon,
@@ -12,10 +12,13 @@ import { FILE_ACCEPT, getExtension } from "../fileUtils";
 import { gradeSortKey } from "./types";
 import {
   SUMMARY_COLUMNS,
+  displayIsoDate,
   isAdmissionRow,
   parseReportMatrix,
+  reportDateRange,
   summarizeByGrade,
   withZones,
+  type SummaryRecord,
   type SummaryRow,
 } from "./summaryLogic";
 import "../admission/admission.css";
@@ -33,6 +36,28 @@ type LoadedFile = {
 };
 
 const TABLE_COLUMNS = ["Zone", ...SUMMARY_COLUMNS] as const;
+
+/** Fetch branches in parallel; the ERP allows about this many at once. */
+const BRANCH_WORKERS = 6;
+const RETRY_DELAYS_MS = [1200, 2500];
+
+type ErpBranch = { id: number; name: string };
+type ErpYear = { id: number; session_year: string; branches: ErpBranch[] };
+type GeneratedReport = {
+  session: string;
+  start: string;
+  end: string;
+  rows: SummaryRecord[];
+  branchCount: number;
+  totalBranches: number;
+  failed: { branch: string; error: string }[];
+  fetchedAt: string;
+};
+type GenProgress = { done: number; total: number; ok: number; failed: number; current: string };
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function FileDrop({
   busy,
@@ -108,6 +133,208 @@ export default function AdmissionSummaryPanel() {
   const [progress, setProgress] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // ---- Generate report from ERP ----
+  const [years, setYears] = useState<ErpYear[]>([]);
+  const [yearsLoading, setYearsLoading] = useState(true);
+  const [yearsError, setYearsError] = useState<string | null>(null);
+  const [session, setSession] = useState("");
+  const [generated, setGenerated] = useState<GeneratedReport | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [genProgress, setGenProgress] = useState<GenProgress>({
+    done: 0,
+    total: 0,
+    ok: 0,
+    failed: 0,
+    current: "",
+  });
+  const [genError, setGenError] = useState<string | null>(null);
+  const cancelRef = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const response = await fetch("/api/admission-report?action=years", {
+          headers: { Accept: "application/json" },
+        });
+        const body = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          years?: ErpYear[];
+          error?: string;
+        };
+        if (!response.ok || body.ok === false) {
+          throw new Error(body.error || `Request failed (HTTP ${response.status})`);
+        }
+        const list = (Array.isArray(body.years) ? body.years : [])
+          .filter((year) => /^\d{4}-\d{2}$/.test(year.session_year))
+          .sort((a, b) => b.session_year.localeCompare(a.session_year));
+        if (!alive) return;
+        setYears(list);
+        setSession((current) => {
+          if (current) return current;
+          return (
+            list.find((year) => year.session_year === "2026-27")?.session_year ??
+            list[0]?.session_year ??
+            ""
+          );
+        });
+      } catch (error) {
+        if (alive) {
+          setYearsError(error instanceof Error ? error.message : String(error));
+        }
+      } finally {
+        if (alive) setYearsLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+      cancelRef.current = true;
+    };
+  }, []);
+
+  const selectedYear = useMemo(
+    () => years.find((year) => year.session_year === session) ?? null,
+    [years, session]
+  );
+  const range = useMemo(() => (session ? reportDateRange(session) : null), [session]);
+
+  const handleGenerate = async () => {
+    if (generating) return;
+    const year = selectedYear;
+    if (!year) {
+      setGenError("Select an academic year first.");
+      return;
+    }
+    const dates = reportDateRange(year.session_year);
+    if (!dates) {
+      setGenError("Could not work out the report dates for this year.");
+      return;
+    }
+    if (!year.branches.length) {
+      setGenError(`No branches were found for ${year.session_year}.`);
+      return;
+    }
+
+    cancelRef.current = false;
+    setGenerating(true);
+    setGenError(null);
+    setLoadError(null);
+    setGenerated(null);
+    setFiles([]);
+    setBranch([]);
+    setZone([]);
+    setGrade([]);
+    setErpQuery("");
+    setPage(0);
+
+    const branches = year.branches;
+    const total = branches.length;
+    setGenProgress({ done: 0, total, ok: 0, failed: 0, current: "" });
+
+    let cursor = 0;
+    let done = 0;
+    let ok = 0;
+    const collected: SummaryRecord[] = [];
+    const failed: { branch: string; error: string }[] = [];
+
+    const fetchBranch = async (branch: ErpBranch): Promise<SummaryRecord[]> => {
+      let lastError = "Request failed";
+      for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        if (cancelRef.current) throw new Error("stopped");
+        try {
+          const query = new URLSearchParams({
+            action: "summary",
+            session: year.session_year,
+            start: dates.start,
+            end: dates.end,
+            branch_id: String(branch.id),
+          });
+          const response = await fetch(`/api/admission-report?${query}`, {
+            headers: { Accept: "application/json" },
+          });
+          const body = (await response.json().catch(() => ({}))) as {
+            ok?: boolean;
+            rows?: SummaryRecord[];
+            error?: string;
+          };
+          if (!response.ok || body.ok === false) {
+            throw new Error(body.error || `Request failed (HTTP ${response.status})`);
+          }
+          return Array.isArray(body.rows) ? body.rows : [];
+        } catch (error) {
+          lastError = error instanceof Error ? error.message : String(error);
+          if (cancelRef.current) throw new Error("stopped");
+          const wait = RETRY_DELAYS_MS[attempt];
+          if (wait != null) await sleep(wait);
+        }
+      }
+      throw new Error(lastError);
+    };
+
+    const worker = async (index: number) => {
+      // Small stagger so all workers do not hit the ERP at the same moment.
+      if (index > 0) await sleep(index * 250);
+      while (!cancelRef.current) {
+        const branch = branches[cursor];
+        cursor += 1;
+        if (!branch) return;
+        setGenProgress((current) => ({ ...current, current: branch.name }));
+        try {
+          const rows = await fetchBranch(branch);
+          collected.push(...rows);
+          ok += 1;
+        } catch (error) {
+          if (cancelRef.current) return;
+          failed.push({
+            branch: branch.name,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        done += 1;
+        setGenProgress({
+          done,
+          total,
+          ok,
+          failed: failed.length,
+          current: branch.name,
+        });
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(BRANCH_WORKERS, branches.length) }, (_, index) =>
+        worker(index)
+      )
+    );
+
+    setGenerating(false);
+    setGenProgress((current) => ({ ...current, current: "" }));
+    if (cancelRef.current) {
+      setGenError("Report generation stopped. No report was saved.");
+      return;
+    }
+    if (collected.length === 0) {
+      const first = failed[0];
+      setGenError(
+        first
+          ? `No branch data was loaded. First error — ${first.branch}: ${first.error}`
+          : "The ERP returned no records for this year and date range."
+      );
+      return;
+    }
+    setGenerated({
+      session: year.session_year,
+      start: dates.start,
+      end: dates.end,
+      rows: collected,
+      branchCount: ok,
+      totalBranches: total,
+      failed,
+      fetchedAt: new Date().toISOString(),
+    });
+    setPage(0);
+  };
+
   const [kind, setKind] = useState<"erp" | "grade">("erp");
   const [branch, setBranch] = useState<string[]>([]);
   const [zone, setZone] = useState<string[]>([]);
@@ -119,6 +346,7 @@ export default function AdmissionSummaryPanel() {
     if (!picked.length || busy) return;
     setBusy(true);
     setLoadError(null);
+    setGenerated(null);
     let added = 0;
     const results: LoadedFile[] = [];
 
@@ -194,6 +422,8 @@ export default function AdmissionSummaryPanel() {
 
   const clearAll = () => {
     setFiles([]);
+    setGenerated(null);
+    setGenError(null);
     setBranch([]);
     setZone([]);
     setGrade([]);
@@ -206,8 +436,12 @@ export default function AdmissionSummaryPanel() {
   const goodFiles = files.filter((entry) => !entry.error);
 
   const allRows = useMemo(
-    () => withZones(goodFiles.flatMap((entry) => entry.rows), mapping),
-    [goodFiles, mapping]
+    () =>
+      withZones(
+        [...(generated?.rows ?? []), ...goodFiles.flatMap((entry) => entry.rows)],
+        mapping
+      ),
+    [generated, goodFiles, mapping]
   );
 
   const branchOptions = useMemo(
@@ -283,14 +517,138 @@ export default function AdmissionSummaryPanel() {
 
   return (
     <div className="admission-summary">
+      <div className="card admission-summary-upload admission-generate">
+        <div className="admission-summary-upload-head">
+          <div>
+            <h3>Generate report from ERP</h3>
+            <p>
+              Select the academic year and click Generate Report. The report fetches the Total Form
+              Report for every branch in that year and keeps only the 11 needed columns. Zone comes
+              from Settings → Branch &amp; ZBH mapping; unmapped branches show NA.
+            </p>
+          </div>
+        </div>
+        <div className="admission-generate-row">
+          <label className="admission-field-inline">
+            <span>Academic year</span>
+            <select
+              value={session}
+              disabled={generating || yearsLoading || !years.length}
+              onChange={(event) => setSession(event.target.value)}
+              aria-label="Academic year"
+            >
+              {!years.length && <option value="">{yearsLoading ? "Loading years…" : "No years"}</option>}
+              {years.map((year) => (
+                <option key={year.id} value={year.session_year}>
+                  {year.session_year}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="admission-gen-range">
+            <span>Report dates</span>
+            <strong>
+              {range
+                ? `${displayIsoDate(range.start)} to ${displayIsoDate(range.end)}`
+                : "—"}
+            </strong>
+            {selectedYear && (
+              <em>{selectedYear.branches.length.toLocaleString("en-IN")} branches</em>
+            )}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary admission-gen-btn"
+            disabled={generating || yearsLoading || !session}
+            onClick={() => void handleGenerate()}
+          >
+            {generating ? "Generating…" : "Generate Report"}
+          </button>
+          {generating && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                cancelRef.current = true;
+                setGenProgress((current) => ({ ...current, current: "Stopping…" }));
+              }}
+            >
+              Stop
+            </button>
+          )}
+        </div>
+        {yearsError && (
+          <div className="upload-error">
+            <AlertIcon size={14} />
+            Could not load the academic years: {yearsError}
+          </div>
+        )}
+        {genError && (
+          <div className="upload-error">
+            <AlertIcon size={14} />
+            {genError}
+          </div>
+        )}
+        {generating && (
+          <div className="admission-progress-wrap">
+            <div className="admission-progress">
+              <span
+                style={{
+                  width: `${genProgress.total ? Math.round((genProgress.done / genProgress.total) * 100) : 0}%`,
+                }}
+              />
+            </div>
+            <div className="admission-progress-label">
+              {genProgress.done.toLocaleString("en-IN")} of{" "}
+              {genProgress.total.toLocaleString("en-IN")} branches checked · {genProgress.ok} loaded
+              {genProgress.failed > 0 ? `, ${genProgress.failed} failed` : ""}
+              {genProgress.current ? ` · ${genProgress.current}` : ""}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {generated && (
+        <div className="card admission-generated">
+          <div className="admission-generated-top">
+            <div>
+              <strong>Generated report · {generated.session}</strong>
+              <span>
+                {displayIsoDate(generated.start)} to {displayIsoDate(generated.end)} ·{" "}
+                {generated.branchCount} of {generated.totalBranches} branches ·{" "}
+                {generated.rows.length.toLocaleString("en-IN")} records
+              </span>
+            </div>
+            <button type="button" className="link-btn" onClick={clearAll}>
+              Clear report
+            </button>
+          </div>
+          {generated.failed.length > 0 && (
+            <details className="admission-warnings">
+              <summary>
+                {generated.failed.length} branch
+                {generated.failed.length === 1 ? "" : "es"} failed — click to see
+              </summary>
+              <ul>
+                {generated.failed.map((entry) => (
+                  <li key={entry.branch}>
+                    <b>{entry.branch}</b>: {entry.error}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+
       <div className="card admission-summary-upload">
         <div className="admission-summary-upload-head">
           <div>
-            <h3>Branch report files</h3>
+            <h3>Or upload branch report files</h3>
             <p>
               Upload the downloaded admission report for each branch. Only the 11 needed
-              columns are kept from every file, then combined into one dataset. Zone comes
-              from Settings → Branch &amp; ZBH mapping; unmapped branches show NA.
+              columns are kept from every file, then combined into one dataset. Uploading files
+              replaces a generated report.
             </p>
           </div>
         </div>
@@ -357,7 +715,7 @@ export default function AdmissionSummaryPanel() {
         )}
       </div>
 
-      {allRows.length === 0 && !busy && files.length === 0 && (
+      {allRows.length === 0 && !busy && !generating && files.length === 0 && (
         <div className="card">
           <div className="placeholder admission-summary-empty">
             <div className="placeholder-icon">
@@ -376,8 +734,16 @@ export default function AdmissionSummaryPanel() {
         <>
           <div className="admission-kpi-grid">
             <div className="admission-kpi">
-              <span className="admission-kpi-value">{goodFiles.length.toLocaleString("en-IN")}</span>
-              <span className="admission-kpi-label">Files loaded</span>
+              <span className="admission-kpi-value">
+                {generated
+                  ? `${generated.branchCount.toLocaleString("en-IN")}${
+                      generated.failed.length ? ` / ${generated.totalBranches.toLocaleString("en-IN")}` : ""
+                    }`
+                  : goodFiles.length.toLocaleString("en-IN")}
+              </span>
+              <span className="admission-kpi-label">
+                {generated ? "Branches loaded" : "Files loaded"}
+              </span>
             </div>
             <div className="admission-kpi">
               <span className="admission-kpi-value">{allRows.length.toLocaleString("en-IN")}</span>
@@ -570,7 +936,9 @@ export default function AdmissionSummaryPanel() {
             Admission Date.{" "}
             {missingNote.length > 0
               ? `Some files did not have: ${missingNote.join(", ")}.`
-              : "All 11 columns were found in the loaded files."}
+              : generated
+                ? "Generated report uses all 11 columns."
+                : "All 11 columns were found in the loaded files."}
           </p>
 
         </>
