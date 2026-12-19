@@ -905,3 +905,188 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==============================
+   Admission Summary (branch files)
+   ============================== */
+.admission-modebar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admission-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admission-summary-upload {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admission-summary-upload-head h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+
+.admission-summary-upload-head p {
+  margin-top: 5px;
+  max-width: 760px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.admission-dropzone {
+  padding: 28px 22px;
+}
+
+.admission-file-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admission-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 6px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--blue-50);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy-900);
+}
+
+.admission-file-chip.error {
+  background: var(--red-50);
+  border-color: #f3caca;
+  color: var(--red-600);
+}
+
+.admission-file-name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admission-file-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+.admission-file-chip.error .admission-file-meta {
+  color: var(--red-600);
+}
+
+.admission-file-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+.admission-file-remove:hover {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--red-600);
+}
+
+.admission-file-errors {
+  align-items: flex-start;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.admission-file-errors b {
+  font-weight: 700;
+}
+
+.admission-summary-empty {
+  padding: 64px 24px;
+}
+
+.admission-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admission-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcfe;
+  box-shadow: var(--shadow-sm);
+}
+
+.admission-kpi-value {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--navy-900);
+}
+
+.admission-kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.admission-viewbar-note {
+  margin: 0;
+}
+
+.admission-summary-table {
+  min-width: 1500px;
+}
+
+.admission-grade-wrap {
+  max-height: 560px;
+}
+
+.admission-grade-table {
+  min-width: 420px;
+}
+
+.admission-num-col {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admission-grade-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: #eef4fb;
+  color: var(--navy-900);
+  font-weight: 800;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .admission-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

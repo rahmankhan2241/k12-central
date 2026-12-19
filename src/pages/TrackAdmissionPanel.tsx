@@ -30,6 +30,7 @@ import {
   stuckRows,
 } from "../admission/stageLogic";
 import { exportAdmissionExcel } from "../admission/exportAdmissionExcel";
+import AdmissionSummaryPanel from "../admission/AdmissionSummaryPanel";
 import "../admission/admission.css";
 
 const DEFAULT_PRESET = presetFor(DEFAULT_YEAR_LABEL);
@@ -200,7 +201,7 @@ function DetailModal({ row, onClose }: { row: StagedAdmissionRow; onClose: () =>
   );
 }
 
-export default function TrackAdmissionPanel() {
+function AdmissionPipelinePanel() {
   const {
     rows,
     meta,
@@ -385,15 +386,7 @@ export default function TrackAdmissionPanel() {
     : 0;
 
   return (
-    <div className="admission-panel">
-      <div className="admission-head">
-        <h2>Track Admission</h2>
-        <p>
-          Where each student stands from enquiry to a confirmed admission, and who is waiting
-          too long. The stage is derived from the ERP row; nothing is written back.
-        </p>
-      </div>
-
+    <>
       <div className="card admission-setup">
         <div className="admission-setup-grid">
           <label className="admission-field-inline">
@@ -939,6 +932,45 @@ export default function TrackAdmissionPanel() {
       {selectedRow && (
         <DetailModal row={selectedRow} onClose={() => setSelectedRow(null)} />
       )}
+    </>
+  );
+}
+
+export default function TrackAdmissionPanel() {
+  const [mode, setMode] = useState<"pipeline" | "summary">("pipeline");
+  return (
+    <div className="admission-panel">
+      <div className="admission-head">
+        <h2>Track Admission</h2>
+        <p>
+          Where each student stands from enquiry to a confirmed admission, or combine the
+          downloaded branch reports into one admission summary. The stage is derived from the
+          ERP row; nothing is written back.
+        </p>
+      </div>
+      <div className="admission-modebar">
+        <div className="admission-view-switch" role="tablist" aria-label="Track Admission mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "pipeline"}
+            className={mode === "pipeline" ? "active" : ""}
+            onClick={() => setMode("pipeline")}
+          >
+            Live Pipeline
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "summary"}
+            className={mode === "summary" ? "active" : ""}
+            onClick={() => setMode("summary")}
+          >
+            Admission Summary
+          </button>
+        </div>
+      </div>
+      {mode === "pipeline" ? <AdmissionPipelinePanel /> : <AdmissionSummaryPanel />}
     </div>
   );
 }
